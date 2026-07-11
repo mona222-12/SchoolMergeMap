@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة دمج المدارس</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+ --navy:#0d3553; --navy2:#08263d; --blue:#1f6feb; --green:#16a34a; --red:#dc2626;
+ --bg:#f3f6f9; --card:#fff; --line:#dbe3ea; --text:#0f172a; --muted:#64748b;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:76px 1fr}
+.header{background:linear-gradient(135deg,var(--navy2),var(--navy));color:#fff;display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 18px;box-shadow:0 4px 20px rgba(8,38,61,.22);z-index:1200}
+.brand h1{margin:0;font-size:22px;font-weight:800}
+.brand p{margin:4px 0 0;font-size:12px;opacity:.8}
+.kpis{display:flex;gap:8px}
+.kpi{min-width:112px;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.16);border-radius:13px;padding:8px 11px}
+.kpi b{font-size:20px;display:block;line-height:1.05} .kpi span{font-size:11px;opacity:.8}
+.main{display:grid;grid-template-columns:360px 1fr;min-height:0}
+.panel{background:#fff;border-left:1px solid var(--line);padding:14px;overflow:auto;z-index:1100}
+.section-title{font-size:15px;font-weight:800;color:var(--navy);margin:0 0 10px}
+.field{margin-bottom:9px} .field label{display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155}
+.field input,.field select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px;outline:none}
+.field input:focus,.field select:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(31,111,235,.10)}
+.range-row{display:grid;grid-template-columns:1fr 72px;gap:8px;align-items:center}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+button{border:0;border-radius:10px;padding:9px;font-weight:800;cursor:pointer;font-family:inherit}
+.primary{background:var(--navy);color:#fff} .secondary{background:#e8eef4;color:var(--navy)}
+.legend{display:flex;gap:12px;font-size:12px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:4px}
+.list-head{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}
+.routes{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.route{border:1px solid var(--line);border-radius:11px;padding:9px;background:#fff;cursor:pointer;transition:.15s}
+.route:hover{transform:translateY(-1px);border-color:#93c5fd;box-shadow:0 5px 14px rgba(15,23,42,.07)}
+.route .to{font-size:12px;font-weight:800;color:var(--green)}
+.route .from{font-size:12px;font-weight:700;margin-top:3px}
+.route .meta{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;margin-top:6px}
+.map-wrap{position:relative;min-width:0}
+#map{height:100%;width:100%}
+.info-card{position:absolute;left:14px;bottom:14px;z-index:1000;width:330px;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:15px;padding:13px;box-shadow:0 12px 30px rgba(15,23,42,.16);display:none}
+.info-card h3{margin:0 0 8px;color:var(--navy);font-size:15px}
+.info-grid{display:grid;grid-template-columns:115px 1fr;gap:6px 8px;font-size:12px}
+.info-grid .k{color:var(--muted)} .info-grid .v{font-weight:700}
+.info-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.info-actions a,.info-actions button{text-decoration:none;text-align:center;padding:8px;border-radius:9px;font-size:12px;font-weight:800}
+.google{background:#eef4ff;color:#1d4ed8} .close{background:#eef2f6;color:#334155}
+.arrow-label{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:2px 6px;font-size:11px;font-weight:800;color:var(--navy);box-shadow:0 2px 8px rgba(15,23,42,.12)}
+.school-pin{display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 9px rgba(0,0,0,.35);font-size:12px}
+.empty{color:var(--muted);text-align:center;padding:30px 0;font-size:13px}
+@media(max-width:1000px){.main{grid-template-columns:310px 1fr}.kpi{min-width:94px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="header">
+  <div class="brand">
+    <h1>منصة فرص دمج المدارس</h1>
+    <p>تحليل تفاعلي للمدارس المرشحة والمستقبلة ضمن 15 كم وحد أقصى 25 طالبًا</p>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b id="kRoutes">0</b><span>عمليات الدمج</span></div>
+    <div class="kpi"><b id="kReceivers">0</b><span>مدارس مستقبلة</span></div>
+    <div class="kpi"><b id="kStudents">0</b><span>طلاب مرشحون</span></div>
+    <div class="kpi"><b id="kAvg">0</b><span>متوسط المسافة</span></div>
+    <div class="kpi"><b id="kMax">0</b><span>أطول مسافة</span></div>
+  </div>
+</header>
+<div class="main">
+<aside class="panel">
+  <h2 class="section-title">البحث والتصفية</h2>
+  <div class="field"><label>بحث ذكي باسم المدرسة</label><input id="search" placeholder="اكتبي اسم المدرسة..."></div>
+  <div class="field"><label>اختيار المدرسة</label><select id="school"><option value="">كل المدارس</option></select></div>
+  <div class="field"><label>إدارة التعليم</label><select id="admin"><option value="">كل الإدارات</option></select></div>
+  <div class="field"><label>المرحلة</label><select id="stage"><option value="">الكل</option></select></div>
+  <div class="field"><label>جنس الطالب</label><select id="gender"><option value="">الكل</option></select></div>
+  <div class="field"><label>نوع الإعاقة</label><select id="disability"><option value="">الكل</option></select></div>
+  <div class="field">
+    <label>أقصى مسافة</label>
+    <div class="range-row"><input id="distanceRange" type="range" min="1" max="15" value="15" step="1"><input id="distanceValue" value="15 كم" readonly></div>
+  </div>
+  <div class="field">
+    <label>أقصى إجمالي بعد الدمج</label>
+    <div class="range-row"><input id="studentsRange" type="range" min="1" max="25" value="25" step="1"><input id="studentsValue" value="25" readonly></div>
+  </div>
+  <div class="btns"><button class="primary" onclick="applyFilters()">تطبيق</button><button class="secondary" onclick="resetFilters()">إعادة ضبط</button></div>
+  <div class="legend">
+    <span><i style="background:var(--green)"></i>مستقبلة</span>
+    <span><i style="background:var(--red)"></i>مرشحة</span>
+    <span><i style="background:var(--blue)"></i>اتجاه الدمج</span>
+  </div>
+  <div class="list-head"><span id="resultCount"></span><span>اضغطي على أي مسار</span></div>
+  <div id="routes" class="routes"></div>
+</aside>
+<section class="map-wrap">
+  <div id="map"></div>
+  <div id="infoCard" class="info-card"></div>
+</section>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA=[{"id": 1, "admin": "الإدارة العامة للتعليم بالمنطقة الشرقية", "candidate": "ابتدائية ابن خلدون ( توحد )", "receiver": "ابتدائية أبن حنيفة ( التربية الفكرية )", "candidate_students": 14, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 26.48221, "candidate_lon": 50.03919, "receiver_lat": 26.41711, "receiver_lon": 50.08496, "distance": 8.55, "combined_students": 19, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 1}, {"id": 2, "admin": "الإدارة العامة للتعليم بالمنطقة الشرقية", "candidate": "ابتدائية ابن بطوطة ( التربية الفكرية )", "receiver": "ابتدائية أبن حنيفة ( التربية الفكرية )", "candidate_students": 4, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 26.52117, "candidate_lon": 49.99882, "receiver_lat": 26.41711, "receiver_lon": 50.08496, "distance": 14.4, "combined_students": 19, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 2}, {"id": 3, "admin": "الإدارة العامة للتعليم بالمنطقة الشرقية", "candidate": "ابتدائية الفيصل ( تربية فكرية )", "receiver": "ابتدائية العباس بن عبدالمطلب ( التربية الفكرية )", "candidate_students": 10, "receiver_students": 7, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 17.14035, "candidate_lon": 42.71709, "receiver_lat": 17.11549, "receiver_lon": 42.66679, "distance": 6.02, "combined_students": 17, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 3}, {"id": 4, "admin": "الإدارة العامة للتعليم بالمنطقة الشرقية", "candidate": "ابتدائية العباس بن عبدالمطلب ( التربية الفكرية )", "receiver": "ابتدائية الفيصل ( تربية فكرية )", "candidate_students": 2, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 17.11549, "candidate_lon": 42.66679, "receiver_lat": 17.14035, "receiver_lon": 42.71709, "distance": 6.02, "combined_students": 3, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 4}, {"id": 5, "admin": "الإدارة العامة للتعليم بالمنطقة الشرقية", "candidate": "الابتدائية الخامسة والعشرون بغرب الدمام (فكري)", "receiver": "الابتدائية الثانية بصفوى ( فكري )", "candidate_students": 12, "receiver_students": 10, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "الإعاقة الفكرية", "candidate_lat": 24.56955, "candidate_lon": 46.65843, "receiver_lat": 24.57731, "receiver_lon": 46.62116, "distance": 3.87, "combined_students": 22, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 5}, {"id": 6, "admin": "الإدارة العامة للتعليم بمنطقة الباحة", "candidate": "ابتدائية الإمام فيصل بن تركي - (فكرية -نطق )", "receiver": "ابتدائية الإمام تركي بن عبد الله تربية (فكرية -نطق )", "candidate_students": 3, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.77205, "receiver_lon": 46.79677, "distance": 4.52, "combined_students": 4, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 6}, {"id": 7, "admin": "الإدارة العامة للتعليم بمنطقة الباحة", "candidate": "ابتدائية الإمام تركي بن عبد الله تربية (فكرية -نطق )", "receiver": "ابتدائية الإمام فيصل بن تركي - (فكرية -نطق )", "candidate_students": 5, "receiver_students": 4, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.77205, "candidate_lon": 46.79677, "receiver_lat": 24.73500006, "receiver_lon": 46.81520373, "distance": 4.52, "combined_students": 9, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 7}, {"id": 8, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "معهد الأمل الابتدائي غرب", "receiver": "الابتدائية الحاديه عشر الفكرية بالدلم", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "غير محدد", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.7152861516, "receiver_lon": 46.8423959613, "distance": 14.04, "combined_students": 9, "merged_count": 4, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 8}, {"id": 9, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "معهد التربية الفكرية الابتدائي بالشفا", "receiver": "الابتدائية الحاديه عشر الفكرية بالدلم", "candidate_students": 19, "receiver_students": 3, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "الإعاقة الفكرية", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.7152861516, "receiver_lon": 46.8423959613, "distance": 14.04, "combined_students": 22, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 9}, {"id": 10, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "معهد النور الابتدائي  تعدد عوق للبنات", "receiver": "الابتدائية الحاديه عشر الفكرية بالدلم", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "غير محدد", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.7152861516, "receiver_lon": 46.8423959613, "distance": 14.04, "combined_students": 9, "merged_count": 4, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 10}, {"id": 11, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "معهد التربية الفكرية الابتدائي بالشفا", "receiver": "الابتدائية الحاديه عشر الفكرية بالدلم", "candidate_students": 2, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "غير محدد", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.7152861516, "receiver_lon": 46.8423959613, "distance": 14.04, "combined_students": 9, "merged_count": 4, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 11}, {"id": 12, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "معهد النور الابتدائي للبنات", "receiver": "الابتدائية الحاديه عشر الفكرية بالدلم", "candidate_students": 4, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "غير محدد", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.7152861516, "receiver_lon": 46.8423959613, "distance": 14.04, "combined_students": 9, "merged_count": 4, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 12}, {"id": 13, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "الابتدائية الحاديه عشر الفكرية بالدلم", "receiver": "مدرسة فكرية ابتدائية بالداهنه", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.7152861516, "candidate_lon": 46.8423959613, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 14.04, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 13}, {"id": 14, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "الابتدائية الحاديه عشر الفكرية بالدلم", "receiver": "مركز الخرج للتوحد", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "فرط الحركة وتشتت الانتباه", "candidate_lat": 24.7152861516, "candidate_lon": 46.8423959613, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 14.04, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 14}, {"id": 15, "admin": "الإدارة العامة للتعليم بمنطقة الرياض", "candidate": "الابتدائية الحاديه عشر الفكرية بالدلم", "receiver": "معهد التربية الفكرية الابتدائي شرق - توحد", "candidate_students": 3, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 24.7152861516, "candidate_lon": 46.8423959613, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 14.04, "combined_students": 4, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 15}, {"id": 16, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية الدهناء الفكرية", "receiver": "ابتدائية ابو هريرة الفكرية", "candidate_students": 4, "receiver_students": 3, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 17.44168, "candidate_lon": 42.42341, "receiver_lat": 17.37169, "receiver_lon": 42.52808, "distance": 13.56, "combined_students": 7, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 16}, {"id": 17, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية ابو هريرة الفكرية", "receiver": "ابتدائية الداير الفكرية", "candidate_students": 7, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 17.37169, "candidate_lon": 42.52808, "receiver_lat": 17.44168, "receiver_lon": 42.42341, "distance": 13.56, "combined_students": 8, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 17}, {"id": 18, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية أبو السلع الفكرية", "receiver": "ابتدائية الصقعان فكرية", "candidate_students": 7, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 17.24751, "candidate_lon": 42.61129, "receiver_lat": 17.2177520827047, "receiver_lon": 42.598093155133, "distance": 3.59, "combined_students": 13, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 18}, {"id": 19, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية العدوين الفكرية", "receiver": "ابتدائية الصقعان فكرية", "candidate_students": 5, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 17.11549, "candidate_lon": 42.66679, "receiver_lat": 17.2177520827047, "receiver_lon": 42.598093155133, "distance": 13.51, "combined_students": 13, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 19}, {"id": 20, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية ابن تيمة توحد", "receiver": "ابتدائية العمامي توحد", "candidate_students": 2, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 17.12361, "candidate_lon": 42.78271, "receiver_lat": 17.14035, "receiver_lon": 42.71709, "distance": 7.22, "combined_students": 3, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 20}, {"id": 21, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية ابن تيمة توحد", "receiver": "ابتدائية العيدابي توحد", "candidate_students": 8, "receiver_students": 5, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 17.12361, "candidate_lon": 42.78271, "receiver_lat": 17.14035, "receiver_lon": 42.71709, "distance": 7.22, "combined_students": 13, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 21}, {"id": 22, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية الاثلة الفكرية", "receiver": "مركز أم المؤمنين خديجة بنت خويلد للتوحد", "candidate_students": 4, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.77205, "candidate_lon": 46.79677, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 8.53, "combined_students": 6, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 22}, {"id": 23, "admin": "الإدارة العامة للتعليم بمنطقة جازان", "candidate": "ابتدائية الأمير سلطان بن عبدالعزيز الفكرية", "receiver": "مركز أم المؤمنين خديجة بنت خويلد للتوحد", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 10.73, "combined_students": 6, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 23}, {"id": 24, "admin": "الإدارة العامة للتعليم بمنطقة عسير", "candidate": "ابتدائية الإمام مسلم  توحد بمحايل عسير", "receiver": "ابتدائية الإمام احمد بن حنبل  توحد بمحايل عسير", "candidate_students": 2, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.77205, "receiver_lon": 46.79677, "distance": 4.52, "combined_students": 22, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 24}, {"id": 25, "admin": "الإدارة العامة للتعليم بمنطقة عسير", "candidate": "معهد التوحد الابتدائي", "receiver": "ابتدائية الإمام احمد بن حنبل  توحد بمحايل عسير", "candidate_students": 19, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "اضطراب طيف التوحد", "candidate_lat": 24.76164, "candidate_lon": 46.71304, "receiver_lat": 24.77205, "receiver_lon": 46.79677, "distance": 8.53, "combined_students": 22, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 25}, {"id": 26, "admin": "الإدارة العامة للتعليم بمنطقة عسير", "candidate": "ابتـدائية أبي موسى الأشعري( فكري) بظهران الجنوب", "receiver": "معهد التربية الفكرية الابتدائي", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 24.77205, "candidate_lon": 46.79677, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 8.53, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 26}, {"id": 27, "admin": "الإدارة العامة للتعليم بمنطقة عسير", "candidate": "ابتـدائية أبي موسى الأشعري( فكري) بظهران الجنوب", "receiver": "مهر الابتدائية الفكرية", "candidate_students": 2, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.77205, "candidate_lon": 46.79677, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 8.53, "combined_students": 7, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 27}, {"id": 28, "admin": "الإدارة العامة للتعليم بمنطقة عسير", "candidate": "ابتدائية الإمام مسلم  فكري بمحايل عسير", "receiver": "مهر الابتدائية الفكرية", "candidate_students": 4, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 10.73, "combined_students": 7, "merged_count": 2, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 28}, {"id": 29, "admin": "الإدارة العامة للتعليم بمنطقة مكة المكرمة", "candidate": "ابتدائية الطفولة المبكرة بالخالدية ( توحد )", "receiver": "ابتدائية توحد المظليف", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنات", "disability": "اضطراب طيف التوحد", "candidate_lat": 17.2177520827047, "candidate_lon": 42.598093155133, "receiver_lat": 17.26654, "receiver_lon": 42.58689, "distance": 5.55, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 29}, {"id": 30, "admin": "الإدارة العامة للتعليم بمنطقة مكة المكرمة", "candidate": "ابتدائية الأمير سعود الفيصل فكري بعمرات", "receiver": "مركز التوحد للمرحلة الابتدائية بمكة المكرمة", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "الإعاقة الفكرية", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 10.73, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 30}, {"id": 31, "admin": "الإدارة العامة للتعليم بمنطقة مكة المكرمة", "candidate": "ابتدائية الأمير سعود الفيصل فكري بعمرات", "receiver": "معهد النور للمكفوفين الابتدائي بمكة المكرمة", "candidate_students": 1, "receiver_students": 1, "stage": "المرحلة الإبتدائية", "gender": "بنين", "disability": "غير محدد", "candidate_lat": 24.73500006, "candidate_lon": 46.81520373, "receiver_lat": 24.76164, "receiver_lon": 46.71304, "distance": 10.73, "combined_students": 2, "merged_count": 1, "status": "مقبول: نفس الإدارة والمسافة ≤ 15 كم والإجمالي ≤ 25", "order": 31}];
+const map=L.map("map",{zoomControl:true}).setView([23.8,44.8],6);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:20,attribution:"&copy; OpenStreetMap contributors &copy; CARTO"}).addTo(map);
+
+let lineLayer=L.layerGroup().addTo(map),receiverLayer=L.layerGroup().addTo(map),candidateLayer=L.layerGroup().addTo(map),labelLayer=L.layerGroup().addTo(map);
+let currentRows=DATA;
+
+function esc(v){return String(v??"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function uniq(arr){return [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'))}
+function fill(id,arr){const el=document.getElementById(id);uniq(arr).forEach(v=>el.add(new Option(v,v)))}
+fill("school",DATA.flatMap(d=>[d.candidate,d.receiver]));
+fill("admin",DATA.map(d=>d.admin)); fill("stage",DATA.map(d=>d.stage)); fill("gender",DATA.map(d=>d.gender)); fill("disability",DATA.map(d=>d.disability));
+
+function markerIcon(type){
+ const bg=type==="receiver"?"#16a34a":"#dc2626",size=type==="receiver"?24:19,symbol=type==="receiver"?"🏫":"●";
+ return L.divIcon({className:"",html:`<div class="school-pin" style="width:${size}px;height:${size}px;background:${bg};color:#fff">${symbol}</div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]});
+}
+function routeArrow(d){
+ const lat=(d.candidate_lat+d.receiver_lat)/2,lon=(d.candidate_lon+d.receiver_lon)/2;
+ return L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:"",html:`<div class="arrow-label">➜ ${d.distance.toFixed(1)} كم</div>`,iconSize:[75,22],iconAnchor:[37,11]})});
+}
+function details(d){
+ const g=`https://www.google.com/maps/dir/?api=1&origin=${d.candidate_lat},${d.candidate_lon}&destination=${d.receiver_lat},${d.receiver_lon}`;
+ infoCard.style.display="block";
+ infoCard.innerHTML=`<h3>مسار الدمج المقترح</h3><div class="info-grid">
+ <div class="k">إدارة التعليم</div><div class="v">${esc(d.admin)}</div>
+ <div class="k">المدرسة المرشحة</div><div class="v">${esc(d.candidate)}</div>
+ <div class="k">عدد طلابها</div><div class="v">${d.candidate_students}</div>
+ <div class="k">المدرسة المستقبلة</div><div class="v">${esc(d.receiver)}</div>
+ <div class="k">طلاب المستقبلة</div><div class="v">${d.receiver_students}</div>
+ <div class="k">المسافة</div><div class="v">${d.distance.toFixed(2)} كم</div>
+ <div class="k">إجمالي بعد الدمج</div><div class="v">${d.combined_students} طالبًا</div>
+ <div class="k">المرحلة</div><div class="v">${esc(d.stage)}</div>
+ <div class="k">الجنس</div><div class="v">${esc(d.gender)}</div>
+ <div class="k">نوع الإعاقة</div><div class="v">${esc(d.disability)}</div></div>
+ <div class="info-actions"><a class="google" target="_blank" href="${g}">فتح Google Maps</a><button class="close" onclick="closeInfo()">إغلاق</button></div>`;
+}
+function closeInfo(){infoCard.style.display="none"}
+
+function getFiltered(){
+ const q=search.value.trim().toLowerCase(),sc=school.value,ad=admin.value,st=stage.value,ge=gender.value,di=disability.value,maxD=+distanceRange.value,maxS=+studentsRange.value;
+ return DATA.filter(d=>(!q||d.candidate.toLowerCase().includes(q)||d.receiver.toLowerCase().includes(q))&&(!sc||d.candidate===sc||d.receiver===sc)&&(!ad||d.admin===ad)&&(!st||d.stage===st)&&(!ge||d.gender===ge)&&(!di||d.disability===di)&&d.distance<=maxD&&d.combined_students<=maxS);
+}
+function updateKpis(r){
+ const rec=new Set(r.map(d=>d.receiver)),stu=r.reduce((s,d)=>s+d.candidate_students,0),avg=r.length?r.reduce((s,d)=>s+d.distance,0)/r.length:0,mx=r.length?Math.max(...r.map(d=>d.distance)):0;
+ kRoutes.textContent=r.length.toLocaleString("ar-SA");kReceivers.textContent=rec.size.toLocaleString("ar-SA");kStudents.textContent=stu.toLocaleString("ar-SA");kAvg.textContent=avg.toFixed(2);kMax.textContent=mx.toFixed(2);
+}
+function renderList(r){
+ routes.innerHTML="";resultCount.textContent=`${r.length.toLocaleString("ar-SA")} نتيجة`;
+ if(!r.length){routes.innerHTML='<div class="empty">لا توجد نتائج مطابقة</div>';return}
+ r.slice(0,220).forEach(d=>{const e=document.createElement("div");e.className="route";e.innerHTML=`<div class="to">إلى: ${esc(d.receiver)}</div><div class="from">من: ${esc(d.candidate)}</div><div class="meta"><span>${d.distance.toFixed(2)} كم</span><span>${d.combined_students} طالبًا</span></div>`;e.onclick=()=>focusRoute(d);routes.appendChild(e)})
+}
+function focusRoute(d){
+ render([d],false);map.fitBounds([[d.candidate_lat,d.candidate_lon],[d.receiver_lat,d.receiver_lon]],{padding:[90,90],maxZoom:15});details(d);
+}
+function render(r,fit=true){
+ currentRows=r;lineLayer.clearLayers();receiverLayer.clearLayers();candidateLayer.clearLayers();labelLayer.clearLayers();
+ const rs=new Set(),cs=new Set(),bounds=[];
+ r.forEach(d=>{
+  const line=L.polyline([[d.candidate_lat,d.candidate_lon],[d.receiver_lat,d.receiver_lon]],{color:"#1f6feb",weight:2.5,opacity:.75}).on("click",()=>details(d));
+  line.addTo(lineLayer);routeArrow(d).addTo(labelLayer);
+  const rk=`${d.receiver}|${d.receiver_lat}|${d.receiver_lon}`;if(!rs.has(rk)){rs.add(rk);L.marker([d.receiver_lat,d.receiver_lon],{icon:markerIcon("receiver"),title:d.receiver}).on("click",()=>details(d)).addTo(receiverLayer)}
+  const ck=`${d.candidate}|${d.candidate_lat}|${d.candidate_lon}`;if(!cs.has(ck)){cs.add(ck);L.marker([d.candidate_lat,d.candidate_lon],{icon:markerIcon("candidate"),title:d.candidate}).on("click",()=>details(d)).addTo(candidateLayer)}
+  bounds.push([d.candidate_lat,d.candidate_lon],[d.receiver_lat,d.receiver_lon]);
+ });
+ updateKpis(r);renderList(r);if(fit&&bounds.length)map.fitBounds(bounds,{padding:[25,25],maxZoom:10});
+}
+function applyFilters(){render(getFiltered(),true);closeInfo()}
+function resetFilters(){search.value="";school.value="";admin.value="";stage.value="";gender.value="";disability.value="";distanceRange.value=15;studentsRange.value=25;distanceValue.value="15 كم";studentsValue.value="25";render(DATA,true);closeInfo()}
+distanceRange.oninput=()=>distanceValue.value=distanceRange.value+" كم";studentsRange.oninput=()=>studentsValue.value=studentsRange.value;
+school.onchange=applyFilters;admin.onchange=applyFilters;stage.onchange=applyFilters;gender.onchange=applyFilters;disability.onchange=applyFilters;search.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters()});
+render(DATA,true);
+</script>
+</body>
+</html>
